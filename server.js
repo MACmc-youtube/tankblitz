@@ -6,7 +6,9 @@
                node server.js 4000       (đổi cổng)
   Yêu cầu: cài Node.js (bản 16 trở lên). Không cần cài thêm thư viện nào.
 
-  Người chơi mở file TankBlitz-Online.html, nhập địa chỉ máy chủ, ví dụ:
+  CÁCH DỄ NHẤT: để file TankBlitz-Online.html CÙNG THƯ MỤC với server.js, chạy server, rồi mọi người mở trình duyệt vào
+     http://localhost:3000/   (máy host)     hoặc     http://<IP-Tailscale-hoặc-LAN>:3000/   (máy khác)
+  Trang game sẽ tự điền địa chỉ máy chủ. (Hoặc mở file HTML trực tiếp và nhập địa chỉ máy chủ, ví dụ:
      ws://192.168.1.5:3000      (cùng mạng LAN/WiFi)
      ws://IP-CONG-CỘNG:3000     (qua Internet: phải mở/forward cổng 3000 trên router,
                                   hoặc dùng ngrok / cloudflared / playit.gg để lấy địa chỉ)
@@ -94,9 +96,13 @@ function leave(c) {
 }
 
 /* ---------------- HTTP + nâng cấp WebSocket ---------------- */
+const fs = require('fs'), path = require('path');
 const server = http.createServer((req, res) => {
+  // Nếu để TankBlitz-Online.html cùng thư mục với server.js thì máy chủ phát luôn trang game: mở http://<IP>:<cổng>/ là chơi được
+  const f = path.join(__dirname, 'TankBlitz-Online.html');
+  if ((req.url === '/' || req.url.startsWith('/?') || req.url === '/online') && fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }); fs.createReadStream(f).pipe(res); return; }
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('Tank Blitz 3D - may chu online dang chay.\nNguoi choi: ' + players.size + '/' + CFG.max + '\nMo file TankBlitz-Online.html va nhap dia chi ws://<IP>:' + PORT + '\n');
+  res.end('Tank Blitz 3D - may chu online dang chay.\nNguoi choi: ' + players.size + '/' + CFG.max + '\nHay dat file TankBlitz-Online.html cung thu muc voi server.js de mo game bang trinh duyet tai dia chi nay.\n');
 });
 server.on('upgrade', (req, sock) => {
   const key = req.headers['sec-websocket-key']; if (!key) { sock.destroy(); return; }
@@ -120,7 +126,7 @@ setInterval(() => {
 
 server.listen(PORT, () => {
   console.log('=== TANK BLITZ 3D — MÁY CHỦ ONLINE ===\nĐang chạy ở cổng ' + PORT + '. Địa chỉ cho người chơi (LAN):');
-  const ifs = os.networkInterfaces(); for (const n in ifs) for (const a of ifs[n]) if (a.family === 'IPv4' && !a.internal) console.log('   ws://' + a.address + ':' + PORT);
+  const ifs = os.networkInterfaces(); for (const n in ifs) for (const a of ifs[n]) if (a.family === 'IPv4' && !a.internal) console.log('   ws://' + a.address + ':' + PORT + '    (hoặc mở trình duyệt: http://' + a.address + ':' + PORT + '/ )');
   console.log('Qua Internet: mở/forward cổng ' + PORT + ' trên router, hoặc dùng ngrok/cloudflared/playit.gg.\nNhấn Ctrl+C để dừng.');
   newMatch();
 });
